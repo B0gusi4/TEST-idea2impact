@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                    String   @id @default(cuid())
+  name                  String
+  aiKeyConfigured       Boolean  @default(true)
+  totalPromptTokens     Int      @default(0)
+  totalCompletionTokens Int      @default(0)
+  createdAt             DateTime @default(now())
+  users                 User[]
+  tasks                 Task[]
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  name             String
+  role             String   // ORG_ADMIN | TUTOR | STUDENT
+  grade            String?  // np. "Klasa VI"
+  nickname         String?  // Pseudonim w rankingu wysiłku
+  leaderboardOptIn Boolean  @default(true)
+  streakCycles     Int      @default(0) // Liczba pełnych cykli między korepetycjami
+  weeklyXp         Int      @default(0)
+  totalXp          Int      @default(0)
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  tutorId          String?
+  tutor            User?    @relation("TutorStudents", fields: [tutorId], references: [id])
+  students         User[]   @relation("TutorStudents")
+
+  authoredTasks    Task[]           @relation("TaskAuthor")
+  assignments      Assignment[]     @relation("StudentAssignments")
+  submissions      Submission[]     @relation("StudentSubmissions")
+  sessionQuests    SessionQuest[]
+  monthlyGoals     MonthlyGoal[]
+  discussedSkills  DiscussedSkill[]
+  createdAt        DateTime @default(now())
+}
+
+model SkillNode {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  name             String
+  order            Int
+  prerequisiteSlug String?
+  tasks            Task[]
+  discussedBy      DiscussedSkill[]
+}
+
+model DiscussedSkill {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     User      @relation(fields: [studentId], references: [id])
+  skillId     String
+  skill       SkillNode @relation(fields: [skillId], references: [id])
+  discussedAt DateTime  @default(now())
+}
+
+model Task {
+  id                String       @id @default(cuid())
+  title             String
+  promptText        String
+  promptLatex       String?
+  difficulty        Int          @default(1) // 1..3
+  expectedStepsJson String       // JSON string[]
+  hintsJson         String       // JSON [hint1, hint2, hint3]
+  skillId           String
+  skill             SkillNode    @relation(fields: [skillId], references: [id])
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  authorTutorId     String?
+  authorTutor       User?        @relation("TaskAuthor", fields: [authorTutorId], references: [id])
+  assignments       Assignment[]
+  createdAt         DateTime     @default(now())
+}
+
+model Assignment {
+  id          String       @id @default(cuid())
+  studentId   String
+  student     User         @relation("StudentAssignments", fields: [studentId], references: [id])
+  taskId      String
+  task        Task         @relation(fields: [taskId], references: [id])
+  type        String       // DIAGNOSTIC | HOMEWORK
+  status      String       @default("ASSIGNED") // ASSIGNED | IN_PROGRESS | COMPLETED
+  cycleId     String       @default("cycle-1") // Cykl między kolejnymi korepetycjami
+  xpGranted   Boolean      @default(false) // Anty-farming XP
+  submissions Submission[]
+  createdAt   DateTime     @default(now())
+}
+
+model Submission {
+  id                   String     @id @default(cuid())
+  assignmentId         String
+  assignment           Assignment @relation(fields: [assignmentId], references: [id])
+  studentId            String
+  student              User       @relation("StudentSubmissions", fields: [studentId], references: [id])
+  imagePath            String?
+  rawOcrLatexJson      String     // JSON string[]
+  verifiedLatexJson    String     // JSON string[]
+  editCount            Int        @default(0)
+  confidencePercent    Int        @default(50) // 0..100
+  errorType            String     @default("UNCLEAR") // NONE | ARITHMETIC | CONCEPTUAL | UNCLEAR
+  isRecurringError     Boolean    @default(false)
+  highlightedStepsJson String     // JSON HighlightedStep[]
+  aiSummary            String     @default("")
+  stuckLevel           Int        @default(0) // 0..3
+  xpAwarded            Int        @default(0)
+  createdAt            DateTime   @default(now())
+}
+
+model SessionQuest {
+  id        String  @id @default(cuid())
+  studentId String
+  student   User    @relation(fields: [studentId], references: [id])
+  title     String
+  current   Int     @default(0)
+  target    Int     @default(2)
+  completed Boolean @default(false)
+  xpReward  Int     @default(25)
+}
+
+model MonthlyGoal {
+  id              String  @id @default(cuid())
+  studentId       String
+  student         User    @relation(fields: [studentId], references: [id])
+  monthLabel      String
+  badgeName       String
+  questsCompleted Int     @default(0)
+  questsTarget    Int     @default(8)
+  unlocked        Boolean @default(false)
+}
