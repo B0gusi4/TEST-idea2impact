@@ -7,6 +7,7 @@ async function main() {
   console.log('Seeding Idea2Impact (Fundacja Infiro) demo database...');
 
   // Clean existing demo data
+  await prisma.diagnosisConfirmation.deleteMany();
   await prisma.submission.deleteMany();
   await prisma.assignment.deleteMany();
   await prisma.sessionQuest.deleteMany();
@@ -22,7 +23,9 @@ async function main() {
   const org = await prisma.organization.create({
     data: {
       name: 'Fundacja Infiro (Pilotaż)',
-      aiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+      aiKeyConfigured: Boolean(
+        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
+      ),
       totalPromptTokens: 1420,
       totalCompletionTokens: 580,
     },

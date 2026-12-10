@@ -16,6 +16,7 @@ model Organization {
   createdAt             DateTime @default(now())
   users                 User[]
   tasks                 Task[]
+  diagnosisConfirmations DiagnosisConfirmation[]
 }
 
 model User {
@@ -36,13 +37,15 @@ model User {
   tutor            User?    @relation("TutorStudents", fields: [tutorId], references: [id])
   students         User[]   @relation("TutorStudents")
 
-  authoredTasks    Task[]           @relation("TaskAuthor")
-  assignments      Assignment[]     @relation("StudentAssignments")
-  submissions      Submission[]     @relation("StudentSubmissions")
-  sessionQuests    SessionQuest[]
-  monthlyGoals     MonthlyGoal[]
-  discussedSkills  DiscussedSkill[]
-  createdAt        DateTime @default(now())
+  authoredTasks        Task[]                  @relation("TaskAuthor")
+  assignments          Assignment[]            @relation("StudentAssignments")
+  submissions          Submission[]            @relation("StudentSubmissions")
+  sessionQuests        SessionQuest[]
+  monthlyGoals         MonthlyGoal[]
+  discussedSkills      DiscussedSkill[]
+  studentConfirmations DiagnosisConfirmation[] @relation("StudentConfirmations")
+  tutorConfirmations   DiagnosisConfirmation[] @relation("TutorConfirmations")
+  createdAt            DateTime @default(now())
 }
 
 model SkillNode {
@@ -92,6 +95,7 @@ model Assignment {
   status      String       @default("ASSIGNED") // ASSIGNED | IN_PROGRESS | COMPLETED
   cycleId     String       @default("cycle-1") // Cykl między kolejnymi korepetycjami
   xpGranted   Boolean      @default(false) // Anty-farming XP
+  stuckLevel  Int          @default(0) // 0..3
   submissions Submission[]
   createdAt   DateTime     @default(now())
 }
@@ -136,4 +140,18 @@ model MonthlyGoal {
   questsCompleted Int     @default(0)
   questsTarget    Int     @default(8)
   unlocked        Boolean @default(false)
+}
+
+model DiagnosisConfirmation {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  studentId         String
+  student           User         @relation("StudentConfirmations", fields: [studentId], references: [id])
+  tutorId           String
+  tutor             User         @relation("TutorConfirmations", fields: [tutorId], references: [id])
+  proposedDecision  String
+  confirmedDecision String
+  tutorNote         String?
+  createdAt         DateTime     @default(now())
 }

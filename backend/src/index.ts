@@ -2,10 +2,13 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from './prisma';
+import authRoutes from './routes/auth';
+import orgRoutes from './routes/org';
+import tutorRoutes from './routes/tutor';
+import studentRoutes from './routes/student';
 
 const app = express();
-const prisma = new PrismaClient();
 
 const PORT = Number(process.env.PORT ?? 4000);
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000';
@@ -14,10 +17,11 @@ app.use(
   cors({
     origin: FRONTEND_ORIGIN,
     credentials: true,
+    exposedHeaders: ['x-ai-fallback'],
   })
 );
 app.use(express.json({ limit: '5mb' }));
-app.use(cookieParser());
+app.use(cookieParser(process.env.SESSION_SECRET ?? 'infiro-hackathon-dev-secret'));
 
 // Healthcheck endpoint for frontend/backend integration checks
 app.get('/api/health', async (_req, res) => {
@@ -35,11 +39,15 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// TODO (Person B — branch feat/backend):
-// 1. Implement /api/auth/* (login, logout, me) per shared/api-contract.md
-// 2. Implement /api/org/overview (no per-student limits, token telemetry only)
-// 3. Implement /api/tutor/* (students, diagnosis + recurring errors + INSUFFICIENT_DATA, task bank, assign, confirm)
-// 4. Implement /api/student/* (dashboard, preferences, OCR via Gemini Vision, verify with 0-100% slider & anti-farming XP, stuck 1..3)
+app.use('/api/auth', authRoutes);
+app.use('/api/org', orgRoutes);
+app.use('/api/tutor', tutorRoutes);
+app.use('/api/student', studentRoutes);
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Unhandled error:', err);
+  res.status(500).json({ error: 'Wewnętrzny błąd serwera' });
+});
 
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT} (mockMode=${process.env.GEMINI_MOCK_MODE === 'true'})`);
